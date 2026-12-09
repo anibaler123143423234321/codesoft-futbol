@@ -8,13 +8,16 @@ import {
   MessageSquare,
   Volume2,
   VolumeX,
-  Zap
+  Zap,
+  LogOut
 } from 'lucide-react';
 import { sounds } from '../utils/soundEffects';
 import { pressable } from '../utils/a11y';
+import { useAuth } from '../hooks/useAuth';
 
 export default function Header({ currentView, setView, liveMatchesCount = 6 }) {
   const [muted, setMuted] = useState(sounds.muted);
+  const auth = useAuth();
 
   const handleSoundToggle = () => {
     const isMuted = sounds.toggleMute();
@@ -100,6 +103,18 @@ export default function Header({ currentView, setView, liveMatchesCount = 6 }) {
           >
             {muted ? <VolumeX size={18} /> : <Volume2 size={18} style={{ color: 'var(--cyan-neon)' }} />}
           </button>
+
+          {/* Cerrar sesión */}
+          {auth?.user && (
+            <button
+              className="icon-btn header-logout-btn"
+              title={`Cerrar sesión (${auth.user.email})`}
+              aria-label="Cerrar sesión"
+              onClick={() => { sounds.playClick(); auth.logout(); }}
+            >
+              <LogOut size={17} />
+            </button>
+          )}
 
           {/* Acceso a los picks con IA */}
           <button 

@@ -14,6 +14,7 @@
 .lp-player:hover circle { transform: scale(1.12); }
 .lp-player circle.out { opacity: 0.55; }
 .lp-num { font: 600 2.7px var(--font-score); font-stretch: 78%; text-anchor: middle; fill: #fff; letter-spacing: -0.02em; }
+/* El tamaño lo fija LineupPitch según la orientación (debe coincidir con la medición de texto) */
 .lp-pname {
   font: 500 2.6px var(--font-main);
   text-anchor: middle;
@@ -52,7 +53,6 @@
 
 @media (max-width: 560px) {
   .lp-benches { grid-template-columns: 1fr; }
-  .lp-pname { font-size: 3px; }
 }
 
 /* Césped de noche (PitchTurf) */
@@ -81,3 +81,6 @@
 .lp-player:hover .lp-badge circle { transform: none; }
 @keyframes lp-photo-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .lp-player image { animation: none; } }
+
+/* Cancha vertical (pantallas angostas): ocupa todo el ancho, sin el tope de altura de la horizontal */
+.tw-pitchcol .lp-v .lp-pitch, .lp-v .lp-pitch { max-height: none; width: 100%; height: auto; }

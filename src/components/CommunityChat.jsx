@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   MessageSquare,
-  Heart,
   Send,
   X,
   Trash2,
@@ -20,7 +19,6 @@ export default function CommunityChat({ title = 'Chat del partido' }) {
   const [isEditingUser, setIsEditingUser] = useState(false);
   const [showGifPicker, setShowGifPicker] = useState(false);
   const [, setWsConnected] = useState(false);
-  const [showDonationModal, setShowDonationModal] = useState(false);
 
   const chatBoxRef = useRef(null);
 
@@ -139,16 +137,6 @@ export default function CommunityChat({ title = 'Chat del partido' }) {
             <Trash2 size={13} style={{ color: 'var(--text-muted)' }} />
           </button>
 
-          <button 
-            className="btn-donate" 
-            onClick={() => {
-              sounds.playGoalChime();
-              setShowDonationModal(true);
-            }}
-          >
-            <Heart size={12} fill="var(--gold-neon)" />
-            <span>Donar</span>
-          </button>
         </div>
       </div>
 
@@ -296,38 +284,6 @@ export default function CommunityChat({ title = 'Chat del partido' }) {
         </button>
       </form>
 
-      {/* Donation Modal */}
-      {showDonationModal && (
-        <div className="modal-backdrop" onClick={() => setShowDonationModal(false)}>
-          <div className="modal-card" style={{ maxWidth: '400px', textAlign: 'center' }} onClick={e => e.stopPropagation()}>
-            <Heart size={44} style={{ color: 'var(--gold-neon)', margin: '0 auto 12px' }} fill="var(--gold-neon)" />
-            <h3 style={{ fontSize: '1.4rem', fontWeight: 600, color: '#fff', marginBottom: '8px' }}>
-              Apoyar a CodeSoft Fútbol
-            </h3>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', marginBottom: '20px' }}>
-              Gracias por ser parte de nuestra comunidad. Puedes apoyar el mantenimiento de servidores y modelos IA.
-            </p>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px', marginBottom: '20px' }}>
-              {['$2 USD', '$5 USD', '$10 USD'].map(amt => (
-                <button 
-                  key={amt} 
-                  className="btn-secondary" 
-                  style={{ padding: '10px', fontSize: '0.85rem', justifyContent: 'center' }}
-                  onClick={() => {
-                    alert(`¡Gracias por tu donación de ${amt}!`);
-                    setShowDonationModal(false);
-                  }}
-                >
-                  {amt}
-                </button>
-              ))}
-            </div>
-            <button className="btn-primary" style={{ width: '100%', justifyContent: 'center' }} onClick={() => setShowDonationModal(false)}>
-              Cerrar
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

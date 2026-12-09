@@ -1,3 +1,4 @@
+import { translateCommentary } from '../utils/translateCommentary';
 // Real ESPN Soccer API Integration - 100% Live Data Engine with Intelligent League Coverage
 
 const getBaseUrl = () => {
@@ -419,7 +420,7 @@ function parseEspnSummary(summary, matchId, league) {
         minute: k.clock?.displayValue ? `${k.clock.displayValue}'` : `${Math.floor((k.clock?.value || 0) / 60)}'`,
         player: k.participants?.[0]?.athlete?.displayName || k.shortText || k.text || 'Goleador',
         team: isHomeTeam ? 'home' : 'away',
-        text: k.text,
+        text: translateCommentary(k.text),
         type: 'goal'
       };
     });
@@ -428,7 +429,7 @@ function parseEspnSummary(summary, matchId, league) {
   const commentaryList = (summary.commentary || []).slice(-20).map((c, i) => ({
     id: i,
     time: c.time?.displayValue || '',
-    text: c.text || c.play?.text || ''
+    text: translateCommentary(c.text || c.play?.text || '')
   }));
 
   // Jugadas reales con coordenadas de cancha (Opta 0-100) para el panel táctico
@@ -460,7 +461,8 @@ function parseEspnSummary(summary, matchId, league) {
         team: hasTeam ? (isHomeTeam ? 'home' : 'away') : null,
         player: p.participants?.[0]?.athlete?.displayName || '',
         player2: p.participants?.[1]?.athlete?.displayName || '',
-        text: c.text || p.text || '',
+        // El relato llega en inglés: se traduce al español (lo que no se reconoce queda igual)
+        text: translateCommentary(c.text || p.text || ''),
         x: num(p.fieldPositionX),
         y: num(p.fieldPositionY),
         x2: num(p.fieldPosition2X),

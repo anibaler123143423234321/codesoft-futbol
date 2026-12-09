@@ -1,5 +1,7 @@
 // Netlify Function v2: Proxy con caché para TheSportsDB
 // Evita errores de CORS y 429 en el navegador cuando se consultan fotos de jugadores.
+// Solo responde con sesión iniciada, para no gastar la cuota de TheSportsDB con visitas de afuera.
+import { requireSession } from '../../server/auth.mjs';
 
 const CACHE = new Map();
 const TTL = 24 * 60 * 60 * 1000; // 24 horas
@@ -15,6 +17,9 @@ export default async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: corsHeaders });
   }
+
+  const denied = requireSession(req, process.env);
+  if (denied) return denied;
 
   const reqUrl = new URL(req.url);
   const player = reqUrl.searchParams.get('p') || '';

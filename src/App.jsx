@@ -6,6 +6,7 @@ import Footer from './components/Footer';
 import { fetchEspnScoreboard, fetchEspnMatchSummary } from './api/espnApi';
 import { sounds } from './utils/soundEffects';
 import { usePolling } from './hooks/usePolling';
+import ErrorBoundary from './components/ErrorBoundary';
 import { Zap } from 'lucide-react';
 
 // Vistas cargadas bajo demanda: el inicio no descarga el reproductor (hls.js) ni el resto de pantallas
@@ -308,6 +309,8 @@ export default function App() {
 
       {/* Main View Router */}
       <main className="main-content">
+        {/* Si una vista falla, aviso con Reintentar en vez de dejar la app en blanco */}
+        <ErrorBoundary name="vista" resetKey={`${currentView}-${currentMatchToDisplay?.id ?? ''}`}>
         <Suspense fallback={<ViewFallback />}>
         {currentView === 'inicio' && (
           <HeroBanner
@@ -355,16 +358,35 @@ export default function App() {
           <CommunityView />
         )}
         </Suspense>
+        </ErrorBoundary>
       </main>
 
       {/* Modal de análisis con IA */}
       {modalPickMatch && (
-        <Suspense fallback={null}>
-          <ModalPick
-            match={modalPickMatch}
-            onClose={() => setModalPickMatch(null)}
-          />
-        </Suspense>
+        <ErrorBoundary
+          name="análisis IA"
+          resetKey={modalPickMatch.id}
+          fallback={() => (
+            <div className="aim-backdrop" onClick={() => setModalPickMatch(null)}>
+              <div className="aim eb-modal" role="alertdialog" aria-label="Error en el análisis" onClick={(e) => e.stopPropagation()}>
+                <div className="eb-box">
+                  <b>No se pudo abrir el análisis</b>
+                  <span>Cierra esta ventana y vuelve a intentarlo en unos segundos.</span>
+                  <div className="eb-actions">
+                    <button type="button" className="eb-btn primary" onClick={() => setModalPickMatch(null)}>Cerrar</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        >
+          <Suspense fallback={null}>
+            <ModalPick
+              match={modalPickMatch}
+              onClose={() => setModalPickMatch(null)}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {/* Footer */}

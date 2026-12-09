@@ -44,7 +44,7 @@ export default [
 
   // Configuración y funciones de servidor (Node)
   {
-    files: ['vite.config.js', 'eslint.config.js', 'netlify/**/*.{js,mjs}'],
+    files: ['vite.config.js', 'eslint.config.js', 'netlify/**/*.{js,mjs}', 'server/**/*.mjs', 'scripts/**/*.mjs'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',

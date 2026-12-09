@@ -18,6 +18,9 @@ import { useLiveScoreboard } from '../hooks/useLiveScoreboard';
 import { shouldWatchSource } from '../utils/liveBridge';
 import { withLiveMarket, oddsOf, summarizePlays } from '../utils/liveMarket';
 
+// El escudo del marcador toma su tamaño de CSS (--mc-logo) para poder achicarse en móvil
+const MC_LOGO = { width: 'var(--mc-logo)', height: 'var(--mc-logo)', minWidth: 'var(--mc-logo)', minHeight: 'var(--mc-logo)' };
+
 export default function MatchCenter({ 
   match, 
   liveMatches = [], 
@@ -87,7 +90,6 @@ export default function MatchCenter({
   const halftime = (ht?.home?.length > 1 || isFinished) && ht?.home?.[0] != null && ht?.away?.[0] != null
     ? `1T ${ht.home[0]}-${ht.away[0]}`
     : null;
-  const hasScorers = board.scorers.home.length > 0 || board.scorers.away.length > 0;
 
   return (
     <div className="match-center-container" id="match-center-view">
@@ -139,25 +141,29 @@ export default function MatchCenter({
         )}
       </div>
 
-      {/* Main Scoreboard Header */}
+      {/* Marcador compacto: equipos a los lados con sus goleadores, resultado y estado al centro */}
       <div className="match-center-header">
-        {/* Home Team */}
         <div className="mc-team-side home">
           <div className="mc-team-info home">
             <h2 className="mc-team-name" title={match.homeTeam?.name}>
               {match.homeTeam?.name}
             </h2>
+            {board.scorers.home.length > 0 && (
+              <ul className="mc-team-goals" aria-label={`Goles de ${match.homeTeam?.name}`}>
+                {board.scorers.home.map((g) => (
+                  <li key={g.key}>
+                    <b>{g.name}</b>
+                    {g.tag && <em>({g.tag})</em>}
+                    <span>{g.minutes.join(', ')}</span>
+                    <Ball size={11} />
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-          
-          <TeamLogo
-            src={match.homeTeam?.logo}
-            alt={match.homeTeam?.name}
-            size={56}
-            isHome={true}
-          />
+          <TeamLogo src={match.homeTeam?.logo} alt={match.homeTeam?.name} size={48} isHome style={MC_LOGO} />
         </div>
 
-        {/* Center Score & Status */}
         <div className="mc-score-center-box">
           <div className="mc-live-indicator">
             {board.goalSide ? (
@@ -175,6 +181,9 @@ export default function MatchCenter({
                 <span>Por iniciar</span>
               </span>
             )}
+            {!(isFinished && !sourceLive) && clockText && (
+              <span className="mc-clock-time">{clockText}</span>
+            )}
           </div>
 
           <div className="mc-scoreboard">
@@ -188,82 +197,58 @@ export default function MatchCenter({
               </>
             )}
           </div>
-
-          {!(isFinished && !sourceLive) && (
-            <div className="mc-clock-time">
-              {clockText}
-            </div>
-          )}
         </div>
 
-        {/* Away Team */}
         <div className="mc-team-side away">
-          <TeamLogo
-            src={match.awayTeam?.logo}
-            alt={match.awayTeam?.name}
-            size={56}
-            isHome={false}
-          />
-          
+          <TeamLogo src={match.awayTeam?.logo} alt={match.awayTeam?.name} size={48} isHome={false} style={MC_LOGO} />
           <div className="mc-team-info away">
             <h2 className="mc-team-name" title={match.awayTeam?.name}>
               {match.awayTeam?.name}
             </h2>
+            {board.scorers.away.length > 0 && (
+              <ul className="mc-team-goals" aria-label={`Goles de ${match.awayTeam?.name}`}>
+                {board.scorers.away.map((g) => (
+                  <li key={g.key}>
+                    <Ball size={11} />
+                    <b>{g.name}</b>
+                    {g.tag && <em>({g.tag})</em>}
+                    <span>{g.minutes.join(', ')}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
 
-        {(hasScorers || halftime) && (
-          <div className="mc-scorers" aria-label="Goles">
-            <ul className="home">
-              {board.scorers.home.map((g) => (
-                <li key={g.key}>
-                  <b>{g.name}</b>
-                  {g.tag && <em>({g.tag})</em>}
-                  <span>{g.minutes.join(', ')}</span>
-                  <Ball size={12} />
-                </li>
-              ))}
-            </ul>
-            <span className="mc-scorers-ht">{halftime}</span>
-            <ul className="away">
-              {board.scorers.away.map((g) => (
-                <li key={g.key}>
-                  <Ball size={12} />
-                  <b>{g.name}</b>
-                  {g.tag && <em>({g.tag})</em>}
-                  <span>{g.minutes.join(', ')}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {showScore && summary && (
-          <div className="mc-summary" aria-label="Tarjetas y córners">
-            <span title="Tarjetas amarillas">
-              <YellowCard size={16} label="Amarillas" />
-              <b>{summary.yellow[0]}-{summary.yellow[1]}</b>
-              <small>Amarillas</small>
-            </span>
-            {(summary.red[0] > 0 || summary.red[1] > 0) && (
-              <span title="Tarjetas rojas">
-                <RedCard size={16} label="Rojas" />
-                <b>{summary.red[0]}-{summary.red[1]}</b>
-                <small>Rojas</small>
-              </span>
-            )}
-            {summary.corners && (
-              <span title="Córners">
-                <CornerFlag size={16} label="Córners" />
-                <b>{summary.corners[0]}-{summary.corners[1]}</b>
-                <small>Córners</small>
-              </span>
-            )}
-            {summary.xg && (
-              <span title="Goles esperados (xG)">
-                <em className="mc-xg">xG</em>
-                <b>{summary.xg[0].toFixed(2)}-{summary.xg[1].toFixed(2)}</b>
-              </span>
+        {/* Resumen en una línea: medio tiempo, tarjetas, córners y xG */}
+        {(halftime || (showScore && summary)) && (
+          <div className="mc-meta" aria-label="Resumen del partido">
+            {halftime && <span className="mc-meta-ht" title="Resultado al medio tiempo">{halftime}</span>}
+            {showScore && summary && (
+              <>
+                <span title="Tarjetas amarillas">
+                  <YellowCard size={13} label="Amarillas" />
+                  <b>{summary.yellow[0]}-{summary.yellow[1]}</b>
+                </span>
+                {(summary.red[0] > 0 || summary.red[1] > 0) && (
+                  <span title="Tarjetas rojas">
+                    <RedCard size={13} label="Rojas" />
+                    <b>{summary.red[0]}-{summary.red[1]}</b>
+                  </span>
+                )}
+                {summary.corners && (
+                  <span title="Córners">
+                    <CornerFlag size={13} label="Córners" />
+                    <b>{summary.corners[0]}-{summary.corners[1]}</b>
+                  </span>
+                )}
+                {summary.xg && (
+                  <span title="Goles esperados (xG)">
+                    <em className="mc-xg">xG</em>
+                    <b>{summary.xg[0].toFixed(2)}-{summary.xg[1].toFixed(2)}</b>
+                  </span>
+                )}
+              </>
             )}
           </div>
         )}

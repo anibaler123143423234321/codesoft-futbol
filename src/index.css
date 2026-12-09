@@ -1091,19 +1091,6 @@ body {
   gap: 6px;
 }
 
-.btn-donate {
-  background: rgba(245, 158, 11, 0.15);
-  color: var(--gold-neon);
-  border: 1px solid rgba(245, 158, 11, 0.3);
-  font-size: 0.68rem;
-  font-weight: 600;
-  padding: 3px 8px;
-  border-radius: var(--radius-full);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
 .chat-messages-box {
   flex: 1;
   overflow-y: auto;

@@ -394,7 +394,7 @@ export default function SignalPlayer({
       setDeviceId(s.getVideoTracks()[0]?.getSettings().deviceId || id);
     } catch (err) {
       setError(err?.name === 'NotAllowedError'
-        ? 'Permiso de cámara denegado. Habilitalo en el navegador para usar tu cámara o capturadora.'
+        ? 'Permiso de cámara denegado. Habilítalo en el navegador para usar tu cámara o capturadora.'
         : 'No se encontró ninguna cámara o capturadora disponible.');
     }
   };

@@ -1,7 +1,12 @@
 // Proxy de producción hacia NVIDIA NIM: agrega la clave en el servidor.
-// Configurá NVIDIA_API_KEY en Netlify (Site settings → Environment variables).
+// Configura NVIDIA_API_KEY en Netlify (Site settings → Environment variables).
+// Solo responde con sesión iniciada: así nadie de afuera gasta tu cuota de la IA.
+import { requireSession } from '../../server/auth.mjs';
+
 export default async (req) => {
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+  const denied = requireSession(req, process.env);
+  if (denied) return denied;
   const key = process.env.NVIDIA_API_KEY;
   if (!key) return Response.json({ error: 'NVIDIA_API_KEY no está configurada' }, { status: 500 });
 

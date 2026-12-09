@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint .",
-    "lint:fix": "eslint . --fix"
+    "lint:fix": "eslint . --fix",
+    "auth:user": "node scripts/auth-user.mjs",
+    "auth:secret": "node scripts/auth-user.mjs --secret"
   },
   "dependencies": {
     "hls.js": "^1.7.4",

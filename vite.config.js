@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { WebSocketServer } from 'ws';
+import { handleAuthRequest, requireSession } from './server/auth.mjs';
 
 function chatWebSocketPlugin() {
   return {
@@ -207,6 +208,47 @@ function hlsProxyDevPlugin() {
   };
 }
 
+// Inicio de sesión en desarrollo: las mismas reglas que la función de Netlify.
+// Atiende /api/auth/* y exige sesión para la IA y las fotos antes de que actúe el proxy.
+const AUTH_PROTECTED = ['/api/nvidia', '/api/sportsdb'];
+
+async function sendWebResponse(res, response) {
+  res.statusCode = response.status;
+  response.headers.forEach((value, name) => res.setHeader(name, value));
+  res.end(Buffer.from(await response.arrayBuffer()));
+}
+
+function authDevPlugin(env) {
+  return {
+    name: 'codesoft-auth-dev',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        const url = req.url || '';
+        const isAuth = url.startsWith('/api/auth/');
+        const isProtected = AUTH_PROTECTED.some((p) => url.startsWith(p));
+        if (!isAuth && !isProtected) return next();
+
+        const headers = new Headers();
+        for (const [name, value] of Object.entries(req.headers)) {
+          if (typeof value === 'string') headers.set(name, value);
+        }
+        const fullUrl = `http://${req.headers.host || 'localhost'}${url}`;
+
+        if (isProtected) {
+          const denied = requireSession(new Request(fullUrl, { headers }), env);
+          return denied ? sendWebResponse(res, denied) : next();
+        }
+
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        const hasBody = !['GET', 'HEAD'].includes(req.method) && chunks.length > 0;
+        const request = new Request(fullUrl, { method: req.method, headers, body: hasBody ? Buffer.concat(chunks) : undefined });
+        return sendWebResponse(res, await handleAuthRequest(request, env, req.socket.remoteAddress));
+      });
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const nvidiaKey = env.NVIDIA_API_KEY || env.VITE_NVIDIA_API_KEY || '';
@@ -214,7 +256,7 @@ export default defineConfig(({ mode }) => {
   const rapidApiKey = env.RAPIDAPI_KEY || '';
 
   return {
-    plugins: [react(), chatWebSocketPlugin(), hlsProxyDevPlugin()],
+    plugins: [authDevPlugin(env), react(), chatWebSocketPlugin(), hlsProxyDevPlugin()],
     define: {
       '__NVIDIA_MODEL__': JSON.stringify(env.NVIDIA_MODEL || ''),
       // Señal por defecto del reproductor (SIGNAL_URL en .env); el usuario puede cambiarla en la app

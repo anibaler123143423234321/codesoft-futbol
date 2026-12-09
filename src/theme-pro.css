@@ -329,7 +329,6 @@ button.spotlight-ai-banner:hover { border-color: rgba(60, 207, 126, 0.55); backg
 .chat-text { color: var(--text-secondary); }
 .chat-input-bar { border-top: 1px solid var(--border-color); }
 .chat-input { border-radius: var(--radius-full); }
-.btn-donate { font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { .chat-online i { animation: none; } }
 
 /* --- Inicio: fragmentos reales de la app en las tarjetas --- */
@@ -671,4 +670,85 @@ button.spotlight-ai-banner:hover { border-color: var(--green-neon); }
 /* Foco visible en tarjetas y elementos usables con teclado */
 [role="button"]:focus-visible, .match-card:focus-visible, .feature-card:focus-visible, .ticker-item:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
+}
+
+/* Aviso cuando una sección falla al mostrarse (ErrorBoundary) */
+.eb-box { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 260px; padding: 28px 20px; text-align: center; border-radius: 10px; background: var(--bg-card); border: 1px solid var(--border-color); }
+.eb-box svg { color: var(--gold-neon); margin-bottom: 4px; }
+.eb-box b { font-size: 1.05rem; font-weight: 700; color: #fff; }
+.eb-box span { max-width: 46ch; font-size: 0.86rem; line-height: 1.55; color: var(--text-secondary); }
+.eb-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
+.eb-btn { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 16px; border: none; border-radius: 8px; background: var(--bg-elevated); color: #fff; font: 600 0.84rem var(--font-main); cursor: pointer; }
+.eb-btn:hover { background: #2f353e; }
+.eb-btn.primary { background: var(--accent); }
+.eb-btn.primary:hover { background: var(--accent-hover); }
+.eb-modal { max-width: 420px; }
+.eb-modal .eb-box { min-height: 0; border: none; }
+
+/* ============================================================
+   Marcador del partido compacto: una sola franja
+   (goleadores bajo cada equipo, estado y reloj en una línea,
+   medio tiempo/tarjetas/córners en una línea bajo el resultado)
+   ============================================================ */
+.match-center-header {
+  --mc-logo: 48px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 28px;
+  row-gap: 2px;
+  padding: 12px 24px;
+  margin-bottom: 12px;
+}
+.match-center-header .mc-team-side { grid-row: 1 / span 2; gap: 14px; min-width: 0; }
+.match-center-header .mc-team-side.home { grid-column: 1; justify-content: flex-end; }
+.match-center-header .mc-team-side.away { grid-column: 3; justify-content: flex-start; }
+.match-center-header .mc-score-center-box { grid-column: 2; grid-row: 1; padding: 0; align-self: end; }
+.match-center-header .mc-meta { grid-column: 2; grid-row: 2; align-self: start; }
+.match-center-header .mc-team-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.match-center-header .mc-team-info.home { align-items: flex-end; text-align: right; }
+.match-center-header .mc-team-info.away { align-items: flex-start; text-align: left; }
+.match-center-header .mc-team-name { max-width: 100%; font-size: 1.2rem; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.match-center-header .mc-live-indicator { justify-content: center; gap: 6px; margin-bottom: 2px; }
+.match-center-header .mc-clock-time { height: 20px; margin: 0; padding: 0 8px; font-size: 0.74rem; }
+.match-center-header .mc-scoreboard { font-size: 2.4rem; line-height: 1; }
+
+.mc-team-goals { display: flex; flex-wrap: wrap; gap: 2px 10px; margin: 0; padding: 0; list-style: none; font-size: 0.74rem; color: var(--text-secondary); }
+.mc-team-info.home .mc-team-goals { justify-content: flex-end; }
+.mc-team-goals li { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.mc-team-goals b { font-weight: 600; color: var(--text-primary); }
+.mc-team-goals em { font-style: normal; color: var(--text-muted); }
+.mc-team-goals span { font-family: var(--font-score); font-stretch: 78%; color: var(--text-muted); }
+
+.mc-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 14px; font-size: 0.74rem; color: var(--text-muted); }
+.mc-meta span { display: inline-flex; align-items: center; gap: 5px; }
+.mc-meta b { font: 600 0.82rem/1 var(--font-score); font-stretch: 78%; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.mc-meta-ht { font: 600 0.72rem var(--font-score); font-stretch: 78%; }
+
+@media (max-width: 768px) {
+  .match-center-header { --mc-logo: 34px; column-gap: 8px; padding: 10px; align-items: start; }
+  .match-center-header .mc-team-side { grid-row: 1; flex-direction: column; align-items: center; gap: 5px; text-align: center; }
+  .match-center-header .mc-team-side.home { flex-direction: column-reverse; }
+  .match-center-header .mc-team-info,
+  .match-center-header .mc-team-info.home,
+  .match-center-header .mc-team-info.away { align-items: center; text-align: center; }
+  .match-center-header .mc-team-name { font-size: 0.82rem; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .match-center-header .mc-score-center-box { align-self: center; }
+  .match-center-header .mc-scoreboard { font-size: 1.8rem; }
+  .match-center-header .mc-live-indicator { flex-wrap: wrap; }
+  .match-center-header .mc-meta { grid-column: 1 / -1; grid-row: 2; margin-top: 6px; }
+  .mc-team-goals { flex-direction: column; align-items: center; gap: 1px; font-size: 0.68rem; }
+  .mc-team-info.home .mc-team-goals { justify-content: center; }
+}
+
+/* Barra superior del partido en móvil: una fila (volver + liga + estado) y el aviso del otro partido debajo */
+@media (max-width: 768px) {
+  .mc-top-bar { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .mc-top-bar .mc-back-btn { width: auto; flex: none; height: 32px; padding: 0 10px; }
+  /* El texto queda solo para lectores de pantalla: en móvil basta la flecha */
+  .mc-top-bar .mc-back-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .mc-top-bar .mc-top-status-pills { flex: 1; min-width: 0; width: auto; justify-content: flex-end; flex-wrap: nowrap; gap: 6px; }
+  .mc-top-bar .match-league-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mc-top-bar .mc-switch-match-btn { flex: 1 1 100%; height: 34px; padding: 0 12px; font-size: 0.78rem; }
 }

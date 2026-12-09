@@ -10,6 +10,7 @@ import { buildLiveView, isStageKind } from '../utils/livePitch';
 import LivePlayScene, { LiveCallout } from './LivePlayScene';
 import { PlayIcon } from './SportIcon';
 import AiMatchChat from './AiMatchChat';
+import MatchTimeline from './MatchTimeline';
 import { playIconKind } from '../utils/playIconKind';
 import '../tactical.css';
 
@@ -387,8 +388,6 @@ export default function TacticalWorkspace({ match, aiMatch = null, aiReady = tru
 
   const lastSeconds = plays.length ? plays[plays.length - 1].seconds : 0;
   const totalSeconds = Math.max(90 * 60, lastSeconds, isLive ? seconds : 0);
-  const playheadSeconds = selected ? selected.seconds : (isLive ? seconds : isFinished ? totalSeconds : 0);
-  const pct = (s) => `${Math.min(100, (s / totalSeconds) * 100)}%`;
 
   const selectPlay = (p) => {
     sounds.playClick();
@@ -834,71 +833,19 @@ export default function TacticalWorkspace({ match, aiMatch = null, aiReady = tru
         </div>
       </div>
 
-      {/* Línea de tiempo: una fila por tipo de jugada, un carril por equipo */}
-      <div className="tw-panel tw-timeline">
-        <div className="tw-timeline-head">
-          <span>Jugadas · {visiblePlays.length}</span>
-          <div className="tw-tl-legend" aria-label="Colores de cada equipo">
-            <span><i style={{ background: HOME_COLOR }} />{homeName} <small>arriba</small></span>
-            <span><i style={{ background: AWAY_COLOR }} />{awayName} <small>abajo</small></span>
-          </div>
-        </div>
-        <div className="tw-rows">
-          {CATEGORIES.map(c => {
-            const m = metrics.find(x => x.key === c.key);
-            return (
-              <div key={c.key} className={`tw-row ${hiddenCats.has(c.key) ? 'off' : ''}`}>
-                <button className="tw-row-label" onClick={() => toggleCat(c.key)} title="Mostrar / ocultar">
-                  <PlayIcon kind={playIconKind(c.key)} size={13} />{c.label}
-                  <span className="tw-row-count" aria-label={`${homeName} ${m.home}, ${awayName} ${m.away}`}>
-                    <b style={{ color: HOME_COLOR }}>{m.home}</b>·<b style={{ color: AWAY_COLOR }}>{m.away}</b>
-                  </span>
-                </button>
-                <div className="tw-track">
-                  {visiblePlays.filter(p => p.category === c.key).map(p => {
-                    const teamName = p.team === 'away' ? awayName : p.team === 'home' ? homeName : 'Sin equipo';
-                    const label = `${p.minute} · ${TYPE_ES[p.typeText] || p.typeText}${p.player ? ' · ' + p.player : ''} · ${teamName}`;
-                    return (
-                      <button
-                        key={p.id}
-                        className={`tw-tick ${p.team === 'away' ? 'away' : p.team === 'home' ? 'home' : 'none'} ${p.id === selectedId ? 'active' : ''}`}
-                        style={{ left: pct(p.seconds), background: p.team === 'away' ? AWAY_COLOR : p.team === 'home' ? HOME_COLOR : '#94a3b8' }}
-                        onClick={() => selectPlay(p)}
-                        aria-label={label}
-                        data-tip={label}
-                      />
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-          <div className="tw-playhead-wrap">
-            <div className="tw-playhead" style={{ left: pct(playheadSeconds) }} />
-          </div>
-        </div>
-        <div className="tw-axis">
-          <span />
-          <div>
-            <em style={{ left: '0%' }}>0'</em>
-            <em style={{ left: pct(45 * 60) }}>45'</em>
-            <em style={{ left: pct(90 * 60) }}>90'</em>
-          </div>
-        </div>
-        {selected ? (
-          <div className="tw-tl-detail" aria-live="polite">
-            <span className="tw-tl-min">{selected.minute}</span>
-            <span className="tw-tl-team" style={{ '--team': selected.team === 'away' ? AWAY_COLOR : HOME_COLOR }}>
-              {selected.team === 'away' ? awayName : selected.team === 'home' ? homeName : 'Sin equipo'}
-            </span>
-            <b>{TYPE_ES[selected.typeText] || selected.typeText}</b>
-            {selected.player && <span>{selected.player}{selected.player2 ? ` → ${selected.player2}` : ''}</span>}
-            {selected.text && <p>{selected.text}</p>}
-          </div>
-        ) : (
-          <p className="tw-tl-hint">Toca un punto para ver el minuto, el equipo y el jugador.</p>
-        )}
-      </div>
+      {/* Cronología: eje 0'-90', local arriba y visitante abajo, con ícono y minuto */}
+      <MatchTimeline
+        plays={visiblePlays}
+        selected={selected}
+        onSelect={selectPlay}
+        homeName={homeName}
+        awayName={awayName}
+        homeColor={HOME_COLOR}
+        awayColor={AWAY_COLOR}
+        totalSeconds={totalSeconds}
+        liveSeconds={isLive ? seconds : null}
+        typeLabel={(p) => TYPE_ES[p.typeText] || p.typeText}
+      />
     </section>
   );
 }

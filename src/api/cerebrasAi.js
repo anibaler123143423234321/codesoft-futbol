@@ -5,6 +5,7 @@
 import { describeLiveMarket, liveFacts } from '../utils/liveMarket';
 import { venueOf } from './matchReasons';
 import { buildPrediction } from './predictionModel';
+import { notifySessionExpired } from './auth';
 
 const AI_ENDPOINT = '/api/nvidia/v1/chat/completions';
 // Modelos en orden de preferencia: el primero es rápido (~3-4 s); los demás son respaldo
@@ -72,7 +73,9 @@ async function callAiCompletion({ messages, maxTokens = 500 }) {
           console.warn(`[IA] ${model}: respuesta sin contenido`);
         } else {
           console.warn(`[IA] ${model}: error HTTP ${res.status}`, (await res.text()).slice(0, 200));
-          // Sin clave o sin proxy no tiene sentido probar otro modelo
+          // 401: la sesión venció (el servidor exige estar logueado) → volver a la pantalla de ingreso
+          if (res.status === 401) notifySessionExpired();
+          // Sin sesión, sin clave o sin proxy no tiene sentido probar otro modelo
           if (res.status === 401 || res.status === 403 || res.status === 500) return null;
         }
       } catch (e) {

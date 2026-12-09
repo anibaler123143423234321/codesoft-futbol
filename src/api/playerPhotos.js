@@ -11,12 +11,18 @@
  * se define VITE_THESPORTSDB_KEY en .env.
  */
 
+import { notifySessionExpired } from './auth';
+
 const SEARCH_URL = '/api/sportsdb?p=';
-const STORE_KEY = 'cs_player_photos_v1';
+// v2: la v1 guardaba como 'sin foto' las búsquedas cortadas por el límite de TheSportsDB
+const STORE_KEY = 'cs_player_photos_v2';
+const OLD_STORE_KEYS = ['cs_player_photos_v1'];
 const HIT_TTL = 30 * 864e5;   // una foto encontrada vale 30 días
 const MISS_TTL = 7 * 864e5;   // "sin foto" se vuelve a intentar en 7 días
 const GAP_MS = 3000;          // 20 peticiones por minuto, por debajo del límite gratuito
 const MAX_ENTRIES = 800;
+const MAX_RETRIES = 3;         // reintentos ante límite, red o error del servidor
+const RETRY_BASE_MS = 20000;  // espera antes de reintentar: 20 s, 40 s, 60 s
 
 const STOP_WORDS = new Set(['fc', 'cf', 'cd', 'ca', 'club', 'de', 'del', 'la', 'el', 'sc', 'ud', 'rcd', 'real', 'afc', 'ac', 'as', 'ss', 'sd', 'fk', 'sk', 'sv', 'the', 'city', 'united', 'women', 'femenino']);
 
@@ -36,7 +42,10 @@ const keyOf = (name, team) => `${normName(name)}|${normName(team)}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let cache = (() => {
-  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch { return {}; }
+  try {
+    OLD_STORE_KEYS.forEach((k) => localStorage.removeItem(k));
+    return JSON.parse(localStorage.getItem(STORE_KEY)) || {};
+  } catch { return {}; }
 })();
 let saveTimer = null;
 function persist() {
@@ -58,14 +67,27 @@ export function cachedPlayerPhoto(name, team) {
   return Date.now() - hit.t > (hit.u ? HIT_TTL : MISS_TTL) ? undefined : hit.u;
 }
 
+// Resultado de una búsqueda que falló por algo pasajero (límite de TheSportsDB, red, servidor):
+// no se guarda como "sin foto" y se vuelve a intentar más tarde
+const RETRY = Symbol('retry');
+
 async function lookup(name, team) {
   try {
     const res = await fetch(SEARCH_URL + encodeURIComponent(name.trim().replace(/\s+/g, '_')));
-    if (!res.ok) return null;
+    if (res.status === 401) {
+      // Sin sesión: no se guarda como "sin foto"; la app vuelve a la pantalla de ingreso
+      notifySessionExpired();
+      return RETRY;
+    }
+    if (res.status === 429) {
+      pausedUntil = Date.now() + 60000; // límite de TheSportsDB: pausar 60 s
+      return RETRY;
+    }
+    if (!res.ok) return res.status >= 500 ? RETRY : null;
     const data = await res.json();
     if (data?.rateLimited) {
-      pausedUntil = Date.now() + 60000; // TheSportsDB rate limit: pausar 60 s
-      return null;
+      pausedUntil = Date.now() + 60000; // límite de TheSportsDB (avisado por el proxy): pausar 60 s
+      return RETRY;
     }
     const last = normName(name).split(' ').pop();
     const candidates = (data.player || []).filter((p) => p.strSport === 'Soccer' && normName(p.strPlayer).includes(last));
@@ -74,7 +96,8 @@ async function lookup(name, team) {
       || (candidates.length === 1 && normName(candidates[0].strPlayer) === normName(name) ? candidates[0] : null);
     return pick?.strCutout || pick?.strThumb || null;
   } catch {
-    return null;
+    // Sin red o respuesta rota: pasajero, se reintenta
+    return RETRY;
   }
 }
 
@@ -90,15 +113,20 @@ async function pump() {
     const wait = pausedUntil - Date.now();
     if (wait > 0) await sleep(wait);
     const job = queue.shift();
-    try {
-      const url = await lookup(job.name, job.team);
+    const url = await lookup(job.name, job.team);
+    if (url === RETRY) {
+      // Fallo pasajero: no se guarda como "sin foto"; vuelve a la cola con espera creciente
+      job.tries = (job.tries || 0) + 1;
+      if (job.tries <= MAX_RETRIES) {
+        pausedUntil = Math.max(pausedUntil, Date.now() + RETRY_BASE_MS * job.tries);
+        queue.unshift(job);
+      } else {
+        job.resolve(null); // por ahora sin foto; se vuelve a buscar en la próxima visita
+      }
+    } else {
       cache[job.key] = { u: url, t: Date.now() };
       persist();
       job.resolve(url);
-    } catch {
-      cache[job.key] = { u: null, t: Date.now() };
-      persist();
-      job.resolve(null);
     }
     await sleep(GAP_MS);
   }
