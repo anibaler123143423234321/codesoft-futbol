@@ -3,6 +3,7 @@ import { Search, Calendar } from 'lucide-react';
 import MatchCard from './MatchCard';
 import { ESPN_SUPPORTED_LEAGUES } from '../api/espnApi';
 import { sounds } from '../utils/soundEffects';
+import { splitByGender, WOMEN_GROUP_LABEL } from '../utils/matchOrder';
 
 export default function CarteleraGrid({ 
   matches = [], 
@@ -59,6 +60,16 @@ export default function CarteleraGrid({
     }
     return timeA - timeB;
   });
+  // Los partidos de mujeres van aparte, después de los de hombres (cada grupo con el mismo orden de arriba)
+  const { men, women } = splitByGender(filteredMatches);
+  const renderCard = (m) => (
+    <MatchCard
+      key={m.id}
+      match={m}
+      onSelectMatch={onSelectMatch}
+      onOpenPickModal={onOpenPickModal}
+    />
+  );
 
   return (
     <div className="cartelera-container" id="cartelera-section">
@@ -145,16 +156,18 @@ export default function CarteleraGrid({
 
       {/* Grid of Match Cards */}
       {filteredMatches.length > 0 ? (
-        <div className="matches-grid">
-          {filteredMatches.map(m => (
-            <MatchCard
-              key={m.id}
-              match={m}
-              onSelectMatch={onSelectMatch}
-              onOpenPickModal={onOpenPickModal}
-            />
-          ))}
-        </div>
+        <>
+          {men.length > 0 && <div className="matches-grid">{men.map(renderCard)}</div>}
+          {women.length > 0 && (
+            <section className="matches-group" aria-labelledby="matches-group-women">
+              <h2 className="matches-group-title" id="matches-group-women" aria-label={`${WOMEN_GROUP_LABEL}, ${women.length} partidos`}>
+                {WOMEN_GROUP_LABEL}
+                <span className="matches-group-count" aria-hidden="true">{women.length}</span>
+              </h2>
+              <div className="matches-grid">{women.map(renderCard)}</div>
+            </section>
+          )}
+        </>
       ) : (
         <div style={{ textAlign: 'center', padding: '60px 20px', background: 'var(--bg-card)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-color)' }}>
           <p style={{ color: 'var(--text-muted)', fontSize: '1.1rem', marginBottom: '12px' }}>

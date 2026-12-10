@@ -87,8 +87,10 @@ export const ESPN_SUPPORTED_LEAGUES = [
 // El marcador "all" de ESPN deja fuera algunas ligas (la de Perú, por ejemplo): se piden aparte
 const EXTRA_ALL_LEAGUES = ['per.1'];
 
-async function fetchScoreboardEvents(league) {
-  const response = await fetch(`${getBaseUrl()}/site/v2/sports/soccer/${league}/scoreboard`, {
+// `dates` (AAAAMMDD) pide un día concreto; sin él, ESPN devuelve el día en curso
+async function fetchScoreboardEvents(league, dates) {
+  const query = dates ? `?dates=${dates}` : '';
+  const response = await fetch(`${getBaseUrl()}/site/v2/sports/soccer/${league}/scoreboard${query}`, {
     headers: { 'Accept': 'application/json' }
   });
   if (!response.ok) {
@@ -98,11 +100,11 @@ async function fetchScoreboardEvents(league) {
   return data.events || [];
 }
 
-export async function fetchEspnScoreboard(league = 'all') {
+export async function fetchEspnScoreboard(league = 'all', { dates } = {}) {
   try {
-    if (league !== 'all') return parseEspnEvents(await fetchScoreboardEvents(league), league);
+    if (league !== 'all') return parseEspnEvents(await fetchScoreboardEvents(league, dates), league);
 
-    const [main, ...extras] = await Promise.allSettled(['all', ...EXTRA_ALL_LEAGUES].map(fetchScoreboardEvents));
+    const [main, ...extras] = await Promise.allSettled(['all', ...EXTRA_ALL_LEAGUES].map((l) => fetchScoreboardEvents(l, dates)));
     const mainEvents = main.status === 'fulfilled' ? main.value : [];
     const seen = new Set(mainEvents.map((ev) => ev.id));
     const matches = parseEspnEvents(mainEvents, 'all');
@@ -680,6 +682,27 @@ function parseEspnSummary(summary, matchId, league) {
   };
 }
 
+// Ligas de mujeres de ESPN por id. El id viaja en el uid del partido ("s:600~l:20956~e:…").
+// En el marcador general estas ligas llegan sin nombre y con temporadas como "regular-season"
+// o "league-phase", y los equipos se llaman igual que los de hombres (Sevilla, Granada…),
+// así que el texto solo no alcanza para reconocerlas.
+const WOMEN_LEAGUES = {
+  795: '👩 Mundial Femenino',
+  3923: '👩 Amistoso Internacional Femenino',
+  8097: '👩 FA Women\'s Super League',
+  8301: '👩 NWSL Fútbol Femenino (USA)',
+  17915: '👩 Eurocopa Femenina',
+  18992: '👩 A-League Women (Australia)',
+  19483: '👩 Champions League Femenina',
+  19945: '👩 Eredivisie Femenina (Países Bajos)',
+  20703: '👩 Copa América Femenina',
+  20955: '👩 Première Ligue Femenina (Francia)',
+  20956: '👩 Liga F Femenina (España)',
+  22060: '👩 Copa Oro Femenina (Concacaf)',
+  23541: '👩 Liga MX Femenil',
+};
+const WOMEN_TEXT = /women|femen|f[eé]minin|femminile|frauen|vrouwen|damallsvenskan|toppserien|kvinde|\bliga[- ]f\b|cwsoc|nwsl|royals|wave fc|thorns|reign|spirit|gotham/;
+
 export function resolveDetailedLeagueInfo(ev, comp, home, away, league = 'all') {
   const slug = (ev?.season?.slug || ev?.season?.name || '').toLowerCase();
   const rawTitle = (ev?.league?.name || comp?.type?.text || comp?.notes?.[0]?.headline || '').toLowerCase();
@@ -687,7 +710,12 @@ export function resolveDetailedLeagueInfo(ev, comp, home, away, league = 'all') 
   const awayName = (away?.team?.displayName || away?.name || '').toLowerCase();
   const allText = `${slug} ${rawTitle} ${homeName} ${awayName}`;
 
-  const isWomen = allText.includes('women') || allText.includes('femen') || allText.includes('cwsoc') || allText.includes('nwsl') || allText.includes('royals') || allText.includes('wave fc') || allText.includes('thorns') || allText.includes('reign') || allText.includes('spirit') || allText.includes('gotham');
+  const leagueId = Number(ev?.league?.id || String(ev?.uid || '').match(/~l:(\d+)/)?.[1] || 0);
+  if (WOMEN_LEAGUES[leagueId]) {
+    return { leagueTitle: WOMEN_LEAGUES[leagueId], isWomen: true, isFriendly: leagueId === 3923, category: 'Fútbol Femenino' };
+  }
+
+  const isWomen = WOMEN_TEXT.test(allText);
   const isFriendly = allText.includes('friendly') || allText.includes('amistoso');
   const isYouth = allText.includes(' u20') || allText.includes(' sub-20') || allText.includes(' u23') || allText.includes(' u19') || allText.includes(' ii') || allText.includes(' b ');
 

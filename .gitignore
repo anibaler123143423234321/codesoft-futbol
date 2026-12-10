@@ -7,6 +7,9 @@ node_modules/
 dist/
 build/
 
+# Datos locales del historial de pronósticos (en producción van a Netlify Blobs)
+.data/
+
 # Environment Variables (Protect Secrets)
 .env
 .env.local

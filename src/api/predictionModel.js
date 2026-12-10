@@ -9,6 +9,10 @@
 // Sin cuotas, los goles esperados salen de los últimos partidos de cada equipo (ESPN), encogidos
 // hacia un valor de referencia. Todo supuesto queda listado en `assumptions` para mostrarlo.
 
+// Versión del modelo. Súbela cada vez que cambies cómo se calculan las probabilidades:
+// el historial (server/track-record) mide cada versión por separado para no mezclar resultados.
+export const MODEL_VERSION = '2026.12';
+
 const MAX_GOALS = 10;
 // Parámetro de dependencia de Dixon-Coles para marcadores bajos (negativo: más 0-0 y 1-1)
 const DC_RHO = -0.1;

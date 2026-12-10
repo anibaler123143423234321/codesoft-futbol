@@ -1,7 +1,11 @@
+import path from 'node:path';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { WebSocketServer } from 'ws';
 import { handleAuthRequest, requireSession } from './server/auth.mjs';
+import { handleTrackRecordRequest } from './server/track-record/http.mjs';
+import { runTrackRecordJob } from './server/track-record/job.mjs';
+import { fileStore } from './server/track-record/stores.mjs';
 
 function chatWebSocketPlugin() {
   return {
@@ -249,6 +253,131 @@ function authDevPlugin(env) {
   };
 }
 
+// Historial de pronósticos en desarrollo: el mismo trabajo que la función programada de Netlify, guardado
+// en .data/track-record (fuera de git). Corre al iniciar y cada 30 minutos mientras el servidor esté abierto.
+const TRACK_RECORD_EVERY_MS = 30 * 60 * 1000;
+
+function trackRecordDevPlugin(env) {
+  const store = fileStore(path.resolve('.data/track-record'));
+  let running = null;
+  const run = (why) => {
+    running ||= runTrackRecordJob(store, { budgetMs: 60000 })
+      .then((r) => {
+        const errors = r.errors.length ? ` · ${r.errors.length} errores` : '';
+        console.log(`[historial] ${why}: ${r.saved} guardados, ${r.refreshed} actualizados, ${r.settled} calificados, ${r.voided} anulados, ${r.pending} pendientes (${r.ms} ms)${errors}`);
+        return r;
+      })
+      .finally(() => { running = null; });
+    return running;
+  };
+  const runQuietly = (why) => run(why).catch((e) => console.error('[historial]', e));
+
+  return {
+    name: 'codesoft-track-record-dev',
+    configureServer(server) {
+      const first = setTimeout(() => runQuietly('al iniciar'), 5000);
+      const every = setInterval(() => runQuietly('cada 30 min'), TRACK_RECORD_EVERY_MS);
+      server.httpServer?.once('close', () => {
+        clearTimeout(first);
+        clearInterval(every);
+      });
+
+      server.middlewares.use(async (req, res, next) => {
+        const url = req.url || '';
+        if (!url.startsWith('/api/track-record')) return next();
+        const headers = new Headers();
+        for (const [name, value] of Object.entries(req.headers)) {
+          if (typeof value === 'string') headers.set(name, value);
+        }
+        const request = new Request(`http://${req.headers.host || 'localhost'}${url}`, { method: req.method, headers });
+
+        // Solo en desarrollo: POST /api/track-record/run corre el trabajo ahora (en Netlify corre solo)
+        if (url.startsWith('/api/track-record/run')) {
+          if (req.method !== 'POST') return sendWebResponse(res, Response.json({ error: 'Usa POST' }, { status: 405 }));
+          const denied = requireSession(request, env);
+          if (denied) return sendWebResponse(res, denied);
+          try {
+            return sendWebResponse(res, Response.json(await run('manual')));
+          } catch (e) {
+            return sendWebResponse(res, Response.json({ error: e.message }, { status: 500 }));
+          }
+        }
+        return sendWebResponse(res, await handleTrackRecordRequest(request, env, store));
+      });
+    },
+  };
+}
+
+function sportsdbDevPlugin(env) {
+  const CACHE = new Map();
+  const inflight = new Map();
+  const TTL = 24 * 60 * 60 * 1000;
+  let rateLimitedUntil = 0;
+
+  return {
+    name: 'codesoft-sportsdb-dev',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        if (!req.url?.startsWith('/api/sportsdb')) return next();
+
+        const reqUrl = new URL(req.url, 'http://localhost:3000');
+        const cleanPlayer = (reqUrl.searchParams.get('p') || '').trim();
+        res.setHeader('Content-Type', 'application/json');
+        res.setHeader('Access-Control-Allow-Origin', '*');
+
+        if (!cleanPlayer) {
+          res.statusCode = 200;
+          return res.end(JSON.stringify({ player: null }));
+        }
+
+        const cached = CACHE.get(cleanPlayer);
+        if (cached && Date.now() - cached.time < TTL) {
+          res.statusCode = 200;
+          return res.end(JSON.stringify(cached.data));
+        }
+
+        if (Date.now() < rateLimitedUntil) {
+          res.statusCode = 200;
+          return res.end(JSON.stringify({ player: null, rateLimited: true }));
+        }
+
+        try {
+          let job = inflight.get(cleanPlayer);
+          if (!job) {
+            const apiKey = env.THESPORTSDB_KEY || env.VITE_THESPORTSDB_KEY || '123';
+            const targetUrl = `https://www.thesportsdb.com/api/v1/json/${apiKey}/searchplayers.php?p=${encodeURIComponent(cleanPlayer.replace(/\s+/g, '_'))}`;
+            job = fetch(targetUrl, {
+              headers: {
+                'Accept': 'application/json',
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
+              },
+            })
+              .then(async (upstreamRes) => {
+                if (upstreamRes.status === 429) {
+                  rateLimitedUntil = Date.now() + 60000;
+                  return { player: null, rateLimited: true };
+                }
+                if (!upstreamRes.ok) return { player: null };
+                const data = await upstreamRes.json();
+                CACHE.set(cleanPlayer, { data, time: Date.now() });
+                return data;
+              })
+              .finally(() => inflight.delete(cleanPlayer));
+            inflight.set(cleanPlayer, job);
+          }
+
+          const payload = await job;
+          res.statusCode = 200;
+          return res.end(JSON.stringify(payload));
+        } catch {
+          res.statusCode = 200;
+          return res.end(JSON.stringify({ player: null }));
+        }
+      });
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const nvidiaKey = env.NVIDIA_API_KEY || env.VITE_NVIDIA_API_KEY || '';
@@ -256,7 +385,7 @@ export default defineConfig(({ mode }) => {
   const rapidApiKey = env.RAPIDAPI_KEY || '';
 
   return {
-    plugins: [authDevPlugin(env), react(), chatWebSocketPlugin(), hlsProxyDevPlugin()],
+    plugins: [authDevPlugin(env), trackRecordDevPlugin(env), sportsdbDevPlugin(env), react(), chatWebSocketPlugin(), hlsProxyDevPlugin()],
     define: {
       '__NVIDIA_MODEL__': JSON.stringify(env.NVIDIA_MODEL || ''),
       // Señal por defecto del reproductor (SIGNAL_URL en .env); el usuario puede cambiarla en la app
@@ -266,20 +395,6 @@ export default defineConfig(({ mode }) => {
       port: 3000,
       open: false,
       proxy: {
-        '/api/sportsdb': {
-          target: 'https://www.thesportsdb.com',
-          changeOrigin: true,
-          rewrite: (path) => {
-            const u = new URL(path, 'http://localhost');
-            const p = u.searchParams.get('p') || '';
-            const key = env.VITE_THESPORTSDB_KEY || '123';
-            return `/api/v1/json/${key}/searchplayers.php?p=${encodeURIComponent(p.replace(/\s+/g, '_'))}`;
-          },
-          headers: {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-            'Accept': 'application/json',
-          },
-        },
         '/api/rapidapi-stream': {
           target: 'https://football-live-stream-api.p.rapidapi.com',
           changeOrigin: true,

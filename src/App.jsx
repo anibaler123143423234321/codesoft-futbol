@@ -5,6 +5,7 @@ import HeroBanner from './components/HeroBanner';
 import Footer from './components/Footer';
 import { fetchEspnScoreboard, fetchEspnMatchSummary } from './api/espnApi';
 import { sounds } from './utils/soundEffects';
+import { menFirst } from './utils/matchOrder';
 import { usePolling } from './hooks/usePolling';
 import ErrorBoundary from './components/ErrorBoundary';
 import { Zap } from 'lucide-react';
@@ -15,12 +16,14 @@ const loadMatchCenter = () => import('./components/MatchCenter');
 const loadPicks = () => import('./components/AIPicksView');
 const loadCommunity = () => import('./components/CommunityView');
 const loadStats = () => import('./components/StatsView');
+const loadHistory = () => import('./components/TrackRecordView');
 const loadModalPick = () => import('./components/ModalPick');
 const CarteleraGrid = lazy(loadCartelera);
 const MatchCenter = lazy(loadMatchCenter);
 const AIPicksView = lazy(loadPicks);
 const CommunityView = lazy(loadCommunity);
 const StatsView = lazy(loadStats);
+const TrackRecordView = lazy(loadHistory);
 const ModalPick = lazy(loadModalPick);
 
 // Intervalos de actualización (ms)
@@ -66,7 +69,8 @@ export default function App() {
   async function loadScoreboard() {
     const league = selectedLeague;
     try {
-      const liveData = await fetchEspnScoreboard(league);
+      // Los partidos de hombres primero: así el destacado, el ticker y las listas empiezan por ellos
+      const liveData = menFirst(await fetchEspnScoreboard(league));
       // Si mientras tanto se cambió de liga, esta respuesta ya no sirve
       if (leagueRef.current === league) {
         if (liveData && liveData.length > 0) {
@@ -347,7 +351,12 @@ export default function App() {
             matches={matches}
             onSelectMatch={handleSelectMatch}
             onOpenPickModal={handleOpenPickModal}
+            onOpenHistory={() => { handleNavChange('historial'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
           />
+        )}
+
+        {currentView === 'historial' && (
+          <TrackRecordView />
         )}
 
         {currentView === 'estadisticas' && (

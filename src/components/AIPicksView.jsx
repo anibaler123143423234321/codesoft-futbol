@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Sparkles, Search, X, AlertTriangle, Play, RotateCw, ExternalLink, BookOpen, Database, ChevronDown, ShieldAlert, Grid3x3, HelpCircle } from 'lucide-react';
+import { Sparkles, Search, X, AlertTriangle, Play, RotateCw, ExternalLink, BookOpen, Database, ChevronDown, ShieldAlert, Grid3x3, HelpCircle, ClipboardCheck } from 'lucide-react';
 import { explainPrediction } from '../api/cerebrasAi';
 import { fetchEspnMatchSummary, fetchTeamRecentStats } from '../api/espnApi';
+import { mergeMatchDetail } from '../api/matchMerge';
 import { buildPrediction, buildSources, citeNumbers } from '../api/predictionModel';
 import { sounds } from '../utils/soundEffects';
+import { menFirst, isWomenMatch, WOMEN_GROUP_LABEL } from '../utils/matchOrder';
 import { useMatchSounds } from '../hooks/useMatchSounds';
 import { useLiveOdds } from '../hooks/useLiveOdds';
 import { shouldWatchSource } from '../utils/liveBridge';
@@ -67,34 +69,7 @@ function Cite({ nums }) {
   );
 }
 
-// Mezcla el resumen de ESPN (forma, enlace, cuotas completas) sin pisar marcador ni minuto del marcador en vivo
-function mergeDetail(m, d, recent) {
-  if (!d) return m;
-  const team = (t, dt, rs) => ({
-    ...t,
-    recentGames: dt?.recentGames,
-    form: dt?.form,
-    yellowCards: dt?.yellowCards ?? t?.yellowCards,
-    redCards: dt?.redCards ?? t?.redCards,
-    recentStats: rs || undefined,
-  });
-  const oddsFrom = m.oddsInfo?.hasMoneyline && m.oddsInfo.overOdds ? m.oddsInfo : (d.oddsInfo?.hasMoneyline ? d.oddsInfo : m.oddsInfo);
-  return {
-    ...m,
-    espnLink: d.espnLink || m.espnLink,
-    h2hHistory: d.h2hHistory,
-    stats: d.stats?.hasData ? d.stats : m.stats,
-    oddsInfo: oddsFrom,
-    table: d.table,
-    rawKeyEvents: d.rawKeyEvents,
-    gameInfo: d.gameInfo || m.gameInfo,
-    scorers: d.scorers?.length ? d.scorers : m.scorers,
-    homeTeam: team(m.homeTeam, d.homeTeam, recent?.home),
-    awayTeam: team(m.awayTeam, d.awayTeam, recent?.away),
-  };
-}
-
-export default function AIPicksView({ matches = [], onSelectMatch }) {
+export default function AIPicksView({ matches = [], onSelectMatch, onOpenHistory }) {
   const [selectedId, setSelectedId] = useState(() => (matches.find(m => m.status === 'live') || matches[0])?.id);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -113,12 +88,12 @@ export default function AIPicksView({ matches = [], onSelectMatch }) {
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return matches.filter(m => {
+    return menFirst(matches.filter(m => {
       if (filter === 'live' && m.status !== 'live') return false;
       if (filter === 'odds' && !m.oddsInfo?.hasMoneyline) return false;
       if (!q) return true;
       return [m.homeTeam?.name, m.awayTeam?.name, m.leagueName].some(t => (t || '').toLowerCase().includes(q));
-    });
+    }));
   }, [matches, query, filter]);
 
   // Resumen de ESPN del partido elegido: forma reciente, enlace oficial y cuotas de goles
@@ -163,7 +138,7 @@ export default function AIPicksView({ matches = [], onSelectMatch }) {
   }, [base?.id, detail, recent]);
 
   const recentStats = base ? recent[base.id] : undefined;
-  const match = useMemo(() => mergeDetail(base, detail, recentStats), [base, detail, recentStats]);
+  const match = useMemo(() => mergeMatchDetail(base, detail, recentStats), [base, detail, recentStats]);
   // Cuotas en vivo de la extensión: el modelo se ancla a ellas mientras el partido sigue en la fuente
   const { data: liveData, history: liveHistory } = useLiveOdds(match, shouldWatchSource(match));
   const liveMatch = useMemo(() => withLiveMarket(match, { data: liveData, history: liveHistory }), [match, liveData, liveHistory]);
@@ -240,6 +215,12 @@ export default function AIPicksView({ matches = [], onSelectMatch }) {
             Calculamos la probabilidad de cada mercado con las cuotas del proveedor sin su margen y un modelo
             de goles de Poisson. La IA redacta el informe solo con esos números, y cada dato cita su fuente.
           </p>
+          {onOpenHistory && (
+            <button type="button" className="ap-history-link" onClick={onOpenHistory}>
+              <ClipboardCheck size={14} aria-hidden="true" />
+              Ver cuánto acierta el modelo
+            </button>
+          )}
         </div>
         <dl className="ap-stats">
           <div><dt>Partidos hoy</dt><dd>{matches.length}</dd></div>
@@ -559,11 +540,15 @@ export default function AIPicksView({ matches = [], onSelectMatch }) {
 
           <ul className="ap-rows">
             {visible.length === 0 && <li className="ap-rows-empty">Ningún partido coincide.</li>}
-            {visible.map(m => {
+            {visible.map((m, i) => {
               const st = statusLabel(m);
               const active = m.id === match?.id;
+              // Los partidos de mujeres van al final, bajo su propio título
+              const startsWomen = isWomenMatch(m) && !isWomenMatch(visible[i - 1]);
               return (
-                <li key={m.id}>
+                <React.Fragment key={m.id}>
+                {startsWomen && <li className="ap-rows-group">{WOMEN_GROUP_LABEL}</li>}
+                <li>
                   <button
                     className={`ap-row ${active ? 'active' : ''}`}
                     onClick={() => select(m)}
@@ -584,6 +569,7 @@ export default function AIPicksView({ matches = [], onSelectMatch }) {
                     </span>
                   </button>
                 </li>
+                </React.Fragment>
               );
             })}
           </ul>

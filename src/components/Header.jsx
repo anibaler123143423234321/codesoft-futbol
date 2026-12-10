@@ -6,6 +6,7 @@ import {
   Sparkles,
   BarChart3,
   MessageSquare,
+  ClipboardCheck,
   Volume2,
   VolumeX,
   Zap,
@@ -32,6 +33,7 @@ export default function Header({ currentView, setView, liveMatchesCount = 6 }) {
     { id: 'envivo', label: 'En vivo', icon: Tv, badge: liveMatchesCount > 0 ? liveMatchesCount : null },
     { id: 'cartelera', label: 'Cartelera', icon: Calendar },
     { id: 'picks', label: 'Picks IA', icon: Sparkles, highlight: true },
+    { id: 'historial', label: 'Historial', icon: ClipboardCheck, wideOnly: true },
     { id: 'estadisticas', label: 'Estadísticas', icon: BarChart3 },
     { id: 'comunidad', label: 'Comunidad', icon: MessageSquare },
   ];
@@ -66,7 +68,7 @@ export default function Header({ currentView, setView, liveMatchesCount = 6 }) {
               <button
                 key={item.id}
                 id={`nav-btn-${item.id}`}
-                className={`nav-pill-btn ${isActive ? 'active' : ''}`}
+                className={`nav-pill-btn ${isActive ? 'active' : ''} ${item.wideOnly ? 'nav-wide-only' : ''}`}
                 onClick={() => {
                   sounds.playClick();
                   setView(item.id);

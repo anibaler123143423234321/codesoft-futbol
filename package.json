@@ -13,6 +13,7 @@
     "auth:secret": "node scripts/auth-user.mjs --secret"
   },
   "dependencies": {
+    "@netlify/blobs": "^10.7.13",
     "hls.js": "^1.7.4",
     "lucide-react": "^1.16.0",
     "react": "^18.3.1",
